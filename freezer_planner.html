@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frozen Case Planner — Store 87</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef3f8;
+    --panel: #ffffff;
+    --ink: #1b2b3a;
+    --ink-soft: #4c6072;
+    --steel: #2b4c6f;
+    --steel-dark: #1c3350;
+    --frost-line: #cddce6;
+    --hot: #e4572e;
+    --hot-bg: #fdeae4;
+    --warm: #cf8a00;
+    --warm-bg: #fbf1dc;
+    --steady: #2f6fa8;
+    --steady-bg: #e4eef8;
+    --slow: #6b8394;
+    --slow-bg: #eaeff3;
+    --new: #8654b0;
+    --new-bg: #f2eaf9;
+    --eye: #f0a202;
+    font-size: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, .display {
+    font-family: 'Barlow Condensed', system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .mono { font-family: 'IBM Plex Mono', monospace; }
+
+  header {
+    background: linear-gradient(180deg, var(--steel-dark), var(--steel));
+    color: #fff;
+    padding: 14px 20px;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  header h1 { margin: 0; font-size: 1.7rem; line-height: 1; }
+  header .subtitle { color: #cfe0ee; font-size: 0.85rem; font-family: 'IBM Plex Mono', monospace; }
+  header .stats { margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; color: #cfe0ee; display: flex; gap: 16px; }
+  header .stats b { color: #fff; }
+
+  .toolbar {
+    background: var(--panel);
+    border-bottom: 1px solid var(--frost-line);
+    padding: 8px 20px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  button {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    border: 1px solid var(--frost-line);
+    background: #fff;
+    color: var(--steel-dark);
+    border-radius: 6px;
+    padding: 7px 12px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  button:hover { background: var(--steady-bg); border-color: var(--steady); }
+  button.primary { background: var(--steel); color: #fff; border-color: var(--steel); }
+  button.primary:hover { background: var(--steel-dark); }
+  button.danger:hover { background: var(--hot-bg); border-color: var(--hot); color: var(--hot); }
+  #settingsPanel {
+    background: var(--panel);
+    border-bottom: 1px solid var(--frost-line);
+    padding: 14px 20px;
+    display: none;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  #settingsPanel.open { display: flex; }
+  .run-config { min-width: 260px; max-width: 320px; }
+  .run-config h3 { margin: 0 0 6px; font-size: 1.1rem; color: var(--steel-dark); }
+  .run-config label { display: block; font-size: 0.78rem; color: var(--ink-soft); margin-bottom: 4px; }
+  .run-config input[type=text] { width: 100%; font-family: 'IBM Plex Mono', monospace; border: 1px solid var(--frost-line); border-radius: 4px; padding: 4px 6px; margin-bottom: 6px; }
+  .run-config input[type=number] { width: 64px; font-family: 'IBM Plex Mono', monospace; border: 1px solid var(--frost-line); border-radius: 4px; padding: 3px 6px; text-align: right; }
+  .run-config .hint { font-size: 0.68rem; color: var(--ink-soft); margin: -2px 0 8px; }
+  .run-config .totals { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: var(--steel-dark); margin-top: 4px; }
+
+  .layout-wrap {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 0;
+    align-items: start;
+  }
+  main { padding: 20px; overflow-x: auto; }
+  aside {
+    background: var(--panel);
+    border-left: 1px solid var(--frost-line);
+    height: calc(100vh - 108px);
+    position: sticky;
+    top: 84px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .run-section { margin-bottom: 30px; }
+  .run-header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .run-header h2 { margin: 0; font-size: 1.5rem; color: var(--steel-dark); }
+  .run-header .meta { font-family: 'IBM Plex Mono', monospace; font-size: 0.78rem; color: var(--ink-soft); }
+
+  .cases { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+  .case {
+    background: linear-gradient(180deg, #ffffff, #f4f8fb);
+    border: 2px solid var(--steel);
+    border-top-width: 6px;
+    border-radius: 6px 6px 3px 3px;
+    flex: 0 0 auto;
+    box-shadow: 0 2px 6px rgba(27,43,58,0.08);
+    position: relative;
+  }
+  .case::before {
+    content: '';
+    position: absolute;
+    top: -6px; left: 0; right: 0; height: 6px;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.5) 0 6px, transparent 6px 12px);
+  }
+  .case-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    color: #fff;
+    background: var(--steel);
+    text-align: center;
+    padding: 2px 0;
+    letter-spacing: 0.05em;
+  }
+  .shelf {
+    border-bottom: 1px solid var(--frost-line);
+    min-height: 54px;
+    padding: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 4px;
+    position: relative;
+    transition: background 0.1s;
+  }
+  .shelf:last-child { border-bottom: none; }
+  .shelf.eye-level { background: repeating-linear-gradient(135deg, #fff8ea, #fff8ea 8px, #fdf0cf 8px, #fdf0cf 16px); }
+  .shelf.drag-over { background: #dff0ff !important; outline: 2px dashed var(--steady); outline-offset: -2px; }
+  .shelf-index {
+    position: absolute;
+    left: 2px;
+    top: 1px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.55rem;
+    color: var(--frost-line);
+    cursor: pointer;
+    user-select: none;
+    z-index: 1;
+    padding: 1px 3px;
+    border-radius: 3px;
+  }
+  .shelf-index:hover { background: var(--eye); color: #fff; }
+  .shelf-index.active { background: var(--eye); color: #fff; font-weight: 600; }
+
+  .chip {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.68rem;
+    line-height: 1.15;
+    border-radius: 5px;
+    padding: 4px 5px 3px;
+    max-width: 100px;
+    cursor: grab;
+    border: 1px solid;
+    position: relative;
+    margin-top: 14px;
+  }
+  .chip .chip-name { font-weight: 600; display: block; margin-bottom: 2px; }
+  .chip .chip-tag { font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; opacity: 0.85; display: block; }
+  .chip .chip-x {
+    position: absolute; top: -6px; right: -6px;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-size: 10px; line-height: 15px; text-align: center;
+    cursor: pointer; border: 1px solid #fff;
+  }
+  .chip.tier-hot { background: var(--hot-bg); border-color: var(--hot); color: #8a2f14; }
+  .chip.tier-warm { background: var(--warm-bg); border-color: var(--warm); color: #7a5600; }
+  .chip.tier-steady { background: var(--steady-bg); border-color: var(--steady); color: #1c4266; }
+  .chip.tier-slow { background: var(--slow-bg); border-color: var(--slow); color: #43535e; }
+  .chip.tier-new { background: var(--new-bg); border-color: var(--new); color: #4f2f6b; border-style: dashed; }
+  .chip.dragging { opacity: 0.35; }
+
+  aside .sidebar-head { padding: 12px 14px 8px; border-bottom: 1px solid var(--frost-line); }
+  aside .sidebar-head input[type=text] {
+    width: 100%; padding: 7px 9px; border: 1px solid var(--frost-line); border-radius: 6px;
+    font-family: 'Inter', sans-serif; font-size: 0.85rem;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 0.62rem; font-family: 'IBM Plex Mono', monospace; }
+  .legend span { padding: 2px 6px; border-radius: 4px; border: 1px solid; }
+
+  .sidebar-list { overflow-y: auto; flex: 1; padding: 4px 8px 20px; }
+  details.cat-group { margin-bottom: 4px; }
+  details.cat-group summary {
+    font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 0.95rem;
+    color: var(--steel-dark); cursor: pointer; padding: 6px 6px; list-style: none;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  details.cat-group summary::-webkit-details-marker { display: none; }
+  details.cat-group summary .count { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--ink-soft); font-weight: 400; }
+  .sidebar-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 6px; border-radius: 5px; margin-bottom: 2px;
+    border: 1px solid transparent;
+    cursor: grab;
+  }
+  .sidebar-item:hover { background: var(--bg); }
+  .sidebar-item .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .sidebar-item .info { flex: 1; min-width: 0; }
+  .sidebar-item .info .name { font-size: 0.78rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .sidebar-item .info .sub { font-family: 'IBM Plex Mono', monospace; font-size: 0.63rem; color: var(--ink-soft); }
+  .sidebar-item.placed { opacity: 0.45; }
+  .sidebar-item.placed:hover { opacity: 0.75; }
+  .loc-btn { font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; background: var(--steady-bg); border: 1px solid var(--steady); color: var(--steady); border-radius: 4px; padding: 1px 5px; cursor: pointer; }
+
+  .empty-hint {
+    color: var(--ink-soft); font-size: 0.7rem; text-align: center; padding: 16px 8px; font-style: italic;
+  }
+  .flash { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--steel-dark); color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 0.8rem; box-shadow: 0 4px 14px rgba(0,0,0,0.25); opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 100; }
+  .flash.show { opacity: 1; }
+
+  @media (max-width: 900px) {
+    .layout-wrap { grid-template-columns: 1fr; }
+    aside { height: 60vh; position: static; border-left: none; border-top: 3px solid var(--steel); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>❄ Frozen Case Planner</h1>
+  <div class="subtitle">Store 87 &middot; 32" case depth</div>
+  <div class="stats">
+    <span>placed <b id="statPlaced">0</b> / <b>398</b></span>
+    <span>hot items placed <b id="statHot">0</b> / <b>19</b></span>
+  </div>
+</header>
+
+<div class="toolbar">
+  <button id="toggleSettings">⚙ Case settings</button>
+  <button id="toggleEye">★ Mark eye-level shelves</button>
+  <button class="primary" id="saveBtn">⬇ Save layout</button>
+  <button id="loadBtn">⬆ Load layout</button>
+  <input type="file" id="loadInput" accept="application/json" style="display:none">
+  <button class="danger" id="resetBtn">Reset all placements</button>
+</div>
+
+<div id="settingsPanel">
+  <div class="run-config" data-run="runA">
+    <h3>Run A</h3>
+    <label>Case widths, ft, left→right (comma-separated)</label>
+    <input type="text" class="cfg-widths" value="4,4,4">
+    <div class="hint">e.g. "4,4,4" = three 4ft cases</div>
+    <label>Shelves per case <input type="number" class="cfg-shelves" value="5" min="1" max="8"></label>
+    <div class="totals">→ <span class="case-count">3</span> cases &middot; <span class="total-len">12</span> ft total</div>
+  </div>
+  <div class="run-config" data-run="runB">
+    <h3>Run B</h3>
+    <label>Case widths, ft, left→right (comma-separated)</label>
+    <input type="text" class="cfg-widths" value="6,6,6,6,6,6,6,6,6">
+    <div class="hint">9 &times; 6ft cases = 54ft</div>
+    <label>Shelves per case <input type="number" class="cfg-shelves" value="5" min="1" max="8"></label>
+    <div class="totals">→ <span class="case-count">9</span> cases &middot; <span class="total-len">54</span> ft total</div>
+  </div>
+  <div class="run-config" data-run="runC">
+    <h3>Run C</h3>
+    <label>Case widths, ft, left→right (comma-separated)</label>
+    <input type="text" class="cfg-widths" value="4,4,6,6,6,6,6,6,6">
+    <div class="hint">2 &times; 4ft + 7 &times; 6ft = 50ft (assumed 4ft cases come first — flag if reversed)</div>
+    <label>Shelves per case <input type="number" class="cfg-shelves" value="5" min="1" max="8"></label>
+    <div class="totals">→ <span class="case-count">9</span> cases &middot; <span class="total-len">50</span> ft total</div>
+  </div>
+</div>
+
+<div class="layout-wrap">
+  <main id="mainArea"></main>
+  <aside>
+    <div class="sidebar-head">
+      <input type="text" id="searchBox" placeholder="Search items or SKU...">
+      <div class="legend">
+        <span class="tier-hot" style="border-color:var(--hot);color:var(--hot)">≥10/wk hot</span>
+        <span class="tier-warm" style="border-color:var(--warm);color:var(--warm)">5-9.9 warm</span>
+        <span class="tier-steady" style="border-color:var(--steady);color:var(--steady)">2-4.9 steady</span>
+        <span class="tier-slow" style="border-color:var(--slow);color:var(--slow)">&lt;2 slow</span>
+        <span class="tier-new" style="border-color:var(--new);color:var(--new)">new/no data</span>
+      </div>
+    </div>
+    <div class="sidebar-list" id="sidebarList"></div>
+  </aside>
+</div>
+
+<div class="flash" id="flash"></div>
+
+<script>
+const ITEMS = [{"category": "Frozen Appetizers", "name": "Baladi Pocket Bread", "sku": "78015", "price": "2.49", "pack": "24/1/14.1 Wgt", "velocity": 2.7, "notes": ""}, {"category": "Frozen Appetizers", "name": "Bao Mini Shrimp", "sku": "76085", "price": "5.49", "pack": "24/1/10.48", "velocity": 0.9, "notes": ""}, {"category": "Frozen Appetizers", "name": "Brazilian Style Cheese Bread", "sku": "64355", "price": "4.99", "pack": "24/1/11 Wgt", "velocity": 2.6, "notes": ""}, {"category": "Frozen Appetizers", "name": "Buffalo Style Chicken Poppers", "sku": "61202", "price": "5.99", "pack": "24/1/9.5 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Appetizers", "name": "Cheese Curds Breaded Cheddar", "sku": "75557", "price": "4.99", "pack": "24/1/16 Wgt", "velocity": 1.0, "notes": ""}, {"category": "Frozen Appetizers", "name": "Dip Spinach & Artichoke", "sku": "78032", "price": "3.79", "pack": "24/1/8.8 Wgt", "velocity": 2.5, "notes": ""}, {"category": "Frozen Appetizers", "name": "Empanadas de Ropa Vieja", "sku": "76647", "price": "5.99", "pack": "12/1/9.6 Wgt", "velocity": 3.9, "notes": ""}, {"category": "Frozen Appetizers", "name": "Feta & Caramelized Onion Pastry Bites", "sku": "01026", "price": "5.49", "pack": "24/1/8.5 Wgt", "velocity": 1.6, "notes": ""}, {"category": "Frozen Appetizers", "name": "Frozen Baguettes Mini French", "sku": "62839", "price": "4.49", "pack": "24/1/9.5 Wgt", "velocity": 2.6, "notes": ""}, {"category": "Frozen Appetizers", "name": "Frozen Simit Turkish Sesame Bread", "sku": "81133", "price": "3.49", "pack": "24/1/14.1 Wgt", "velocity": 1.4, "notes": ""}, {"category": "Frozen Appetizers", "name": "Garlic Gondolas", "sku": "76022", "price": "3.99", "pack": "24/1/8.8 Wgt", "velocity": 0.9, "notes": ""}, {"category": "Frozen Appetizers", "name": "Mac & Cheese Bites", "sku": "65293", "price": "3.99", "pack": "24/1/10 Wgt", "velocity": 6.8, "notes": ""}, {"category": "Frozen Appetizers", "name": "Mini Mushroom Tartelettes", "sku": "79108", "price": "5.49", "pack": "24/1/9 Wgt Oz", "velocity": 1.4, "notes": "estimate - edge slightly cropped"}, {"category": "Frozen Appetizers", "name": "Mozzarella Cheese Sticks Breaded", "sku": "50209", "price": "5.49", "pack": "24/1/16 Wgt", "velocity": 2.1, "notes": "estimate - edge slightly cropped"}, {"category": "Frozen Appetizers", "name": "Onion Flower", "sku": "80797", "price": "5.49", "pack": "24/1/10.58", "velocity": 0.1, "notes": ""}, {"category": "Frozen Appetizers", "name": "Parmesan Pastry Pups", "sku": "99272", "price": "4.99", "pack": "24/1/10.5 Wgt", "velocity": 2.6, "notes": "estimate - edge slightly cropped"}, {"category": "Frozen Appetizers", "name": "Potato Cheese Sticks", "sku": "81053", "price": "4.99", "pack": "18/1/9.17 Wgt", "velocity": 4.6, "notes": "estimate - edge slightly cropped"}, {"category": "Frozen Appetizers", "name": "Samosas Chicken Tikka", "sku": "97981", "price": "4.79", "pack": "24/1/8.5 Wgt", "velocity": 4.5, "notes": ""}, {"category": "Frozen Appetizers", "name": "Samosas Vegetable", "sku": "61534", "price": "3.99", "pack": "24/1/8.5 Wgt", "velocity": 3.1, "notes": ""}, {"category": "Frozen Appetizers", "name": "Shu Mai Chicken", "sku": "46189", "price": "3.99", "pack": "28/1/11 Wgt", "velocity": 2.4, "notes": ""}, {"category": "Frozen Appetizers", "name": "Shu Mai Pork", "sku": "94778", "price": "3.99", "pack": "28/1/9 Wgt Oz", "velocity": 2.5, "notes": ""}, {"category": "Frozen Appetizers", "name": "Spanakopita Spinach & Cheese", "sku": "38028", "price": "4.99", "pack": "24/1/12 Wgt", "velocity": 3.0, "notes": ""}, {"category": "Frozen Appetizers", "name": "Spizzico di Pizza", "sku": "86919", "price": "3.99", "pack": "24/1/9 Wgt Oz", "velocity": 2.4, "notes": ""}, {"category": "Frozen Appetizers", "name": "Vegetable Bird's Nests", "sku": "50378", "price": "4.49", "pack": "24/1/10.5 Wgt", "velocity": 2.3, "notes": ""}, {"category": "Frozen Appetizers", "name": "Wontons Jalapeno Cream Cheese", "sku": "77452", "price": "4.99", "pack": "24/1/7.5 Wgt", "velocity": 3.9, "notes": ""}, {"category": "Frozen Breakfast", "name": "Bowl Breakfast Sausage and Bacon", "sku": "82864", "price": "3.49", "pack": "24/1/7 Wgt Oz", "velocity": 4.1, "notes": ""}, {"category": "Frozen Breakfast", "name": "Bowl Organic Acai with Berries & Granola", "sku": "64672", "price": "4.49", "pack": "24/1/10 Wgt", "velocity": 5.4, "notes": ""}, {"category": "Frozen Breakfast", "name": "Breakfast Sausage Sandwich with English Muffin", "sku": "82739", "price": "4.99", "pack": "24/1/10.5 Wgt", "velocity": 3.1, "notes": ""}, {"category": "Frozen Breakfast", "name": "Cheese Blintzes", "sku": "99385", "price": "4.99", "pack": "24/1/13.5 Wgt", "velocity": 2.7, "notes": ""}, {"category": "Frozen Breakfast", "name": "Croissants 4 Almond", "sku": "98265", "price": "5.99", "pack": "24/1/12 Wgt", "velocity": 2.6, "notes": ""}, {"category": "Frozen Breakfast", "name": "Croissants 4 Chocolate", "sku": "91087", "price": "5.99", "pack": "24/1/12 Wgt", "velocity": 4.8, "notes": ""}, {"category": "Frozen Breakfast", "name": "Croissants 8 Mini Ready to Bake", "sku": "65467", "price": "5.99", "pack": "24/1/12 Wgt", "velocity": 1.9, "notes": ""}, {"category": "Frozen Breakfast", "name": "Crustless Sandwich PB & Strawberry Jam", "sku": "79742", "price": "3.79", "pack": "24/1/8.89 Wgt", "velocity": 5.7, "notes": ""}, {"category": "Frozen Breakfast", "name": "Egg Frittata", "sku": "62899", "price": "3.49", "pack": "24/1/4.94 Wgt", "velocity": 3.4, "notes": ""}, {"category": "Frozen Breakfast", "name": "Eggwiches Turkey Sausage", "sku": "70784", "price": "5.49", "pack": "24/1/7.8 Wgt", "velocity": 1.9, "notes": ""}, {"category": "Frozen Breakfast", "name": "Frozen Scones Blueberry", "sku": "76299", "price": "5.49", "pack": "24/1/14.4 Wgt", "velocity": 0.8, "notes": ""}, {"category": "Frozen Breakfast", "name": "Ham and Cheese Pocket Fully Baked", "sku": "83232", "price": "4.99", "pack": "24/1/6 Wgt Oz", "velocity": 7.0, "notes": ""}, {"category": "Frozen Breakfast", "name": "Hashbrowns", "sku": "94769", "price": "2.99", "pack": "24/1/22.5 Wgt", "velocity": 18.0, "notes": "confirmed - genuinely your top mover on this page"}, {"category": "Frozen Breakfast", "name": "Hashbrowns Shredded", "sku": "96969", "price": "2.49", "pack": "18/1/20 Wgt", "velocity": 4.6, "notes": ""}, {"category": "Frozen Breakfast", "name": "Latkes Potato Pancakes", "sku": "36084", "price": "3.69", "pack": "24/1/10.6 Wgt", "velocity": 2.5, "notes": ""}, {"category": "Frozen Breakfast", "name": "Meatless Sausage Patties", "sku": "76266", "price": "3.99", "pack": "30/1/8 Wgt Oz", "velocity": 0.8, "notes": ""}, {"category": "Frozen Breakfast", "name": "Morning Buns 4 Count", "sku": "82774", "price": "4.99", "pack": "24/1/8.4 Wgt", "velocity": 1.2, "notes": ""}, {"category": "Frozen Breakfast", "name": "Oatmeal Steel Cut", "sku": "83177", "price": "2.29", "pack": "24/1/16 Wgt", "velocity": 3.9, "notes": ""}, {"category": "Frozen Breakfast", "name": "Pancake Maple Puffs Poffertjes", "sku": "70642", "price": "3.79", "pack": "26/1/10.76", "velocity": 1.8, "notes": ""}, {"category": "Frozen Breakfast", "name": "Pancakes Dutch Griddle Cakes", "sku": "74741", "price": "3.49", "pack": "18/1/14.11", "velocity": 6.1, "notes": ""}, {"category": "Frozen Breakfast", "name": "Pancakes Gluten Free & Dairy Free", "sku": "97002", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 1.7, "notes": ""}, {"category": "Frozen Breakfast", "name": "Pancakes Silver Dollar Organic", "sku": "50113", "price": "3.49", "pack": "16/1/11.3 Wgt", "velocity": 4.7, "notes": ""}, {"category": "Frozen Breakfast", "name": "Quiche Broccoli & Cheddar Cheese", "sku": "10142", "price": "2.99", "pack": "24/1/6 Wgt Oz", "velocity": 5.2, "notes": ""}, {"category": "Frozen Breakfast", "name": "Quiche Lorraine", "sku": "58674", "price": "5.99", "pack": "30/1/12 Wgt", "velocity": 1.7, "notes": ""}, {"category": "Frozen Breakfast", "name": "Tortilla Espanola", "sku": "75756", "price": "5.79", "pack": "24/1/21.16", "velocity": 1.3, "notes": ""}, {"category": "Frozen Breakfast", "name": "Waffles Belgian", "sku": "96967", "price": "1.99", "pack": "24/1/5.64 Wgt", "velocity": 4.4, "notes": ""}, {"category": "Frozen Breakfast", "name": "Waffles Blueberry", "sku": "20106", "price": "2.79", "pack": "24/1/11 Wgt", "velocity": 2.6, "notes": ""}, {"category": "Frozen Breakfast", "name": "Waffles Gluten Free", "sku": "19967", "price": "2.79", "pack": "24/1/11 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Frozen Breakfast", "name": "Waffles Toaster", "sku": "83113", "price": "2.79", "pack": "20/1/8.46 Wgt", "velocity": 2.0, "notes": ""}, {"category": "Frozen Breakfast", "name": "Waffles Whole Grain", "sku": "75558", "price": "2.69", "pack": "20/1/9.3 Wgt", "velocity": 4.0, "notes": ""}, {"category": "Frozen Desserts", "name": "A Dozen Sweet Bites", "sku": "96767", "price": "6.99", "pack": "24/1/9.16 Wgt", "velocity": 1.3, "notes": ""}, {"category": "Frozen Desserts", "name": "Apple Blossoms", "sku": "90874", "price": "2.49", "pack": "24/1/8.04 Wgt", "velocity": 2.9, "notes": ""}, {"category": "Frozen Desserts", "name": "Brigadeiros Chocolate Fudgy Bonbons", "sku": "75459", "price": "3.99", "pack": "36/1/4.94 Wgt", "velocity": 1.1, "notes": ""}, {"category": "Frozen Desserts", "name": "Cake Chocolate Lava", "sku": "01070", "price": "3.99", "pack": "24/1/7.6 Wgt", "velocity": 2.5, "notes": ""}, {"category": "Frozen Desserts", "name": "Cake Strawberries & Cream Cloud", "sku": "79658", "price": "6.99", "pack": "6/1/17.64 Wgt", "velocity": 1.9, "notes": ""}, {"category": "Frozen Desserts", "name": "Canneles 4/Box", "sku": "82816", "price": "5.49", "pack": "24/1/6 Wgt Oz", "velocity": 2.2, "notes": ""}, {"category": "Frozen Desserts", "name": "Cheesecake Bites Chocolate", "sku": "77104", "price": "4.99", "pack": "24/1/8.2 Wgt", "velocity": 1.3, "notes": ""}, {"category": "Frozen Desserts", "name": "Cheesecake Cones", "sku": "66054", "price": "4.99", "pack": "24/1/7.05 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Desserts", "name": "Cheesecake New York Deli Style", "sku": "31185", "price": "7.99", "pack": "18/1/30 Wgt", "velocity": 1.4, "notes": ""}, {"category": "Frozen Desserts", "name": "Cheesecakes Japanese Souffle", "sku": "75998", "price": "3.99", "pack": "24/1/4.22 Wgt", "velocity": 0.8, "notes": ""}, {"category": "Frozen Desserts", "name": "Donuts Raspberry Filled", "sku": "84540", "price": "3.99", "pack": "25/1/6 Wgt Oz", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Frozen Desserts", "name": "Gone Bananas Dark Chocolate Banana Slices", "sku": "95341", "price": "2.99", "pack": "24/1/8 Wgt Oz", "velocity": 5.9, "notes": ""}, {"category": "Frozen Desserts", "name": "Gone Berry Crazy Dark Chocolate Strawberry Pieces", "sku": "60577", "price": "3.29", "pack": "24/1/5.3 Wgt", "velocity": 3.1, "notes": ""}, {"category": "Frozen Desserts", "name": "Lemon Bars", "sku": "69630", "price": "4.99", "pack": "24/1/10.6 Wgt", "velocity": 2.5, "notes": ""}, {"category": "Frozen Desserts", "name": "Lemon Tiramisu", "sku": "83233", "price": "5.99", "pack": "20/1/13.05", "velocity": 2.0, "notes": ""}, {"category": "Frozen Desserts", "name": "Macarons Chocolate & Vanilla", "sku": "52942", "price": "5.99", "pack": "24/1/4.2 Wgt", "velocity": 1.0, "notes": ""}, {"category": "Frozen Desserts", "name": "Macarons Raspberry Vanilla & Blueberry", "sku": "79860", "price": "5.99", "pack": "24/1/5.53 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Desserts", "name": "Macarons Varies", "sku": "51604", "price": "5.99", "pack": "24/1/4.2 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Desserts", "name": "Mango Sticky Rice", "sku": "84442", "price": "4.69", "pack": "24/1/7.05 Wgt", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Frozen Desserts", "name": "Pancake Thai Coconut - Kanom Krok", "sku": "75929", "price": "3.79", "pack": "24/1/6.35 Wgt", "velocity": 1.7, "notes": ""}, {"category": "Frozen Desserts", "name": "Passionfruit Meringue Tartelettes", "sku": "79862", "price": "5.49", "pack": "24/1/7.05 Wgt", "velocity": 0.9, "notes": ""}, {"category": "Frozen Desserts", "name": "Pie Crusts", "sku": "76715", "price": "4.49", "pack": "20/1/22 Wgt", "velocity": 0.9, "notes": ""}, {"category": "Frozen Desserts", "name": "Pie Key Lime", "sku": "53250", "price": "5.99", "pack": "16/1/17 Wgt", "velocity": 7.5, "notes": ""}, {"category": "Frozen Desserts", "name": "Portuguese Custard Tarts", "sku": "69352", "price": "3.49", "pack": "24/1/7.05 Wgt", "velocity": 1.9, "notes": ""}, {"category": "Frozen Desserts", "name": "S'mores Bars", "sku": "76020", "price": "4.99", "pack": "24/1/7.5 Wgt", "velocity": 3.6, "notes": ""}, {"category": "Frozen Desserts", "name": "Taiyaki Mini Cream Filled", "sku": "75997", "price": "4.99", "pack": "24/1/7.89 Wgt", "velocity": 1.5, "notes": "estimate - edge slightly cropped"}, {"category": "Frozen Desserts", "name": "Tarte Peaches and Cream", "sku": "59064", "price": "5.99", "pack": "24/1/16.9 Wgt", "velocity": 1.8, "notes": "estimate - edge slightly cropped"}, {"category": "Frozen Desserts", "name": "Tiramisu", "sku": "76021", "price": "5.99", "pack": "20/1/13.05", "velocity": 1.9, "notes": "estimate - edge slightly cropped"}, {"category": "Frozen Desserts", "name": "Tres Leches Cake", "sku": "72104", "price": "7.99", "pack": "24/1/17.5 Wgt", "velocity": 0.7, "notes": "estimate - edge slightly cropped"}, {"category": "Frozen Desserts", "name": "Waffles Bubble", "sku": "77991", "price": "4.49", "pack": "24/1/7.05 Wgt", "velocity": 1.8, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Bao Mini Buns Teriyaki Mushroom", "sku": "76541", "price": "4.99", "pack": "24/1/9.52 Wgt", "velocity": 0.8, "notes": "estimate - edge slightly cropped"}, {"category": "Frozen Entrees - Asian", "name": "Bao Pork Buns (Cha Siu Bao)", "sku": "95294", "price": "3.99", "pack": "24/1/8 Wgt Oz", "velocity": 1.4, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Beef & Broccoli Mildly Sweet & Spicy", "sku": "54448", "price": "7.99", "pack": "24/1/24 Wgt", "velocity": 5.4, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Beef Bulgogi", "sku": "75283", "price": "11.99", "pack": "24/1/16 Wgt", "velocity": 3.7, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Bowl Mandarin Orange Chicken", "sku": "64527", "price": "4.49", "pack": "24/1/13 Wgt", "velocity": 6.7, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Bowl Peanutty Noodle with Chicken", "sku": "76884", "price": "3.49", "pack": "24/1/10.8 Wgt", "velocity": 2.6, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Bowl Teriyaki Chicken", "sku": "78275", "price": "4.79", "pack": "24/1/11.25", "velocity": 5.4, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Chicken Adobo Filipino with Garlic Rice", "sku": "81056", "price": "4.29", "pack": "24/1/10.2 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Chicken BBQ Teriyaki", "sku": "74961", "price": "6.49", "pack": "24/1/21 Wgt", "velocity": 8.8, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Chicken Chow Mein", "sku": "34043", "price": "5.49", "pack": "18/1/20 Wgt", "velocity": 3.7, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Chicken Kung Pao", "sku": "97706", "price": "6.49", "pack": "24/1/23 Wgt", "velocity": 6.2, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Chicken Orange Mandarin", "sku": "66563", "price": "5.49", "pack": "24/1/22 Wgt", "velocity": 25.0, "notes": "TOP MOVER - highest velocity item found so far"}, {"category": "Frozen Entrees - Asian", "name": "Chicken Shiitake Mushroom", "sku": "54034", "price": "6.49", "pack": "24/1/22 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Chickenless Mandarin Orange Morsels", "sku": "97897", "price": "3.99", "pack": "30/1/9.25 Wgt", "velocity": 1.0, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Dumplings Vegetable Dim Sum", "sku": "77556", "price": "3.99", "pack": "24/1/10.58", "velocity": 0.9, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Gyoza Chicken Potstickers", "sku": "03663", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 7.3, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Gyoza Pork Potstickers", "sku": "10162", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 6.4, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Gyoza Shrimp Thai", "sku": "47944", "price": "5.99", "pack": "24/1/16 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Gyoza Vegetable Thai", "sku": "47945", "price": "4.99", "pack": "24/1/16 Wgt", "velocity": 3.4, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Japchae Korean Glass Noodles & Veg Stir Fry", "sku": "71063", "price": "3.79", "pack": "24/1/10.05", "velocity": 1.4, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Jumeokbap Korean Rice Balls", "sku": "77515", "price": "4.99", "pack": "24/1/10.58", "velocity": 1.5, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Kimbap Korean Seaweed Rice Roll", "sku": "76023", "price": "3.99", "pack": "36/1/8.11 Wgt", "velocity": 4.0, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Lo Mein Ginger Shrimp", "sku": "75821", "price": "6.49", "pack": "24/1/16 Wgt", "velocity": 1.3, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Mandu Kimchi Korean Dumplings", "sku": "82762", "price": "3.49", "pack": "24/1/16 Wgt", "velocity": 3.5, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Meatless Korean Bulgogi", "sku": "72949", "price": "4.99", "pack": "24/1/10 Wgt", "velocity": 1.4, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Noodle Rolls Shrimp", "sku": "76087", "price": "4.49", "pack": "24/1/9.88 Wgt", "velocity": 0.7, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Okonomiyaki Japanese Veg Pancake", "sku": "77090", "price": "4.99", "pack": "12/1/10.2 Wgt", "velocity": 1.0, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Pad See Ew Stir Fried Thai Rice Noodles with Veg", "sku": "78052", "price": "3.99", "pack": "24/1/10 Wgt", "velocity": 2.5, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Pancakes Scallion (Pa Jeon)", "sku": "51287", "price": "4.49", "pack": "24/1/14.1 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Pancakes Taiwanese Green Onion", "sku": "65545", "price": "2.99", "pack": "24/1/21 Wgt", "velocity": 2.3, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Rice Cakes Korean Tteok Bok Ki", "sku": "71551", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 1.0, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Shrimp Honey Walnut", "sku": "56309", "price": "6.99", "pack": "24/1/12.75", "velocity": 1.1, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Soup Dumplings Chicken", "sku": "54988", "price": "3.49", "pack": "24/1/6 Wgt Oz", "velocity": 23.0, "notes": "very high mover"}, {"category": "Frozen Entrees - Asian", "name": "Soup Dumplings Pork and Ginger", "sku": "65259", "price": "3.49", "pack": "24/1/6 Wgt Oz", "velocity": 11.6, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Soup Dumplings Vegetable", "sku": "78424", "price": "3.49", "pack": "24/1/6 Wgt Oz", "velocity": 1.6, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Spring Rolls Chicken", "sku": "55571", "price": "4.49", "pack": "24/1/9 Wgt Oz", "velocity": 5.9, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Spring Rolls Vegetable", "sku": "56006", "price": "4.49", "pack": "24/1/9 Wgt Oz", "velocity": 2.5, "notes": "estimate - edge cropped"}, {"category": "Frozen Entrees - Asian", "name": "Thai Red Curry with Roti", "sku": "76535", "price": "4.49", "pack": "24/1/10.57", "velocity": 1.3, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Vegan Thai Green Curry", "sku": "70789", "price": "4.99", "pack": "24/1/11.28", "velocity": 2.5, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Vegetable Pad Thai", "sku": "94404", "price": "3.79", "pack": "24/1/10.5 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Entrees - Asian", "name": "Wontons Chicken Cilantro Mini", "sku": "99085", "price": "3.49", "pack": "24/1/12 Wgt", "velocity": 3.6, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Baingan Bharta Eggplant Curry", "sku": "95249", "price": "3.49", "pack": "24/1/10 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Bread Garlic Naan", "sku": "77678", "price": "2.99", "pack": "24/1/12 Wgt", "velocity": 5.3, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Bread Tandoori Naan", "sku": "77677", "price": "2.99", "pack": "24/1/12 Wgt", "velocity": 3.0, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Burger Vegetable Masala", "sku": "88865", "price": "3.99", "pack": "24/1/10 Wgt", "velocity": 1.9, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Butter Chicken with Basmati Rice", "sku": "99032", "price": "4.49", "pack": "24/1/12.5 Wgt", "velocity": 12.6, "notes": "very high mover"}, {"category": "Frozen Entrees - Indian", "name": "Channa Masala", "sku": "99144", "price": "3.29", "pack": "24/1/10 Wgt", "velocity": 2.4, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Chicken Tikka Masala", "sku": "99142", "price": "4.79", "pack": "24/1/8.5 Wgt", "velocity": 12.1, "notes": "very high mover"}, {"category": "Frozen Entrees - Indian", "name": "Fiery Chicken Vindaloo", "sku": "59464", "price": "4.79", "pack": "24/1/9.5 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Lamb Vindaloo", "sku": "95432", "price": "5.99", "pack": "24/1/9.5 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Palak Paneer", "sku": "95812", "price": "3.99", "pack": "24/1/10 Wgt", "velocity": 3.8, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Paneer Tikka Masala", "sku": "99143", "price": "3.99", "pack": "24/1/9 Wgt Oz", "velocity": 2.9, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Vegan Tikka Masala", "sku": "52941", "price": "4.49", "pack": "24/1/9.5 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Entrees - Indian", "name": "Vegetable Biryani with Dumplings", "sku": "51530", "price": "3.29", "pack": "24/1/10 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "3 Cheese Spinach & Artichoke Pasta", "sku": "81869", "price": "3.79", "pack": "24/1/12 Wgt", "velocity": 2.4, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Fettuccine Alfredo", "sku": "41423", "price": "4.49", "pack": "24/1/16 Wgt", "velocity": 10.5, "notes": "very high mover"}, {"category": "Frozen Entrees - Italian", "name": "Fiocchetti Cheese Filled with Pink Sauce", "sku": "67008", "price": "4.79", "pack": "16/1/16 Wgt", "velocity": 6.4, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Gnocchi al Gorgonzola", "sku": "53022", "price": "3.69", "pack": "24/1/16 Wgt", "velocity": 5.4, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Gnocchi alla Sorrentina", "sku": "31890", "price": "3.49", "pack": "24/1/16 Wgt", "velocity": 6.3, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Gnocchi Cacio e Pepe", "sku": "73792", "price": "3.69", "pack": "26/1/14.1 Wgt", "velocity": 2.3, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Gnocchi Cauliflower", "sku": "61524", "price": "3.49", "pack": "26/1/12 Wgt", "velocity": 4.1, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Gnocchi Outside-In Stuffed", "sku": "62955", "price": "3.69", "pack": "24/1/16 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Gnocchi Sweet Potato with Butter & Sage", "sku": "94772", "price": "3.69", "pack": "24/1/14.1 Wgt", "velocity": 2.9, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Lasagna Meat Family Style", "sku": "95112", "price": "7.49", "pack": "16/1/32 Wgt", "velocity": 8.6, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Linguine Nerano", "sku": "82463", "price": "4.49", "pack": "24/1/16 Wgt", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Frozen Entrees - Italian", "name": "Linguine with Pesto & Tomatoes", "sku": "50469", "price": "3.49", "pack": "24/1/16 Wgt", "velocity": 2.8, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Pasta Garlicky", "sku": "75254", "price": "4.49", "pack": "24/1/16 Wgt", "velocity": 3.7, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Pasta Three Cheese with Eggplant", "sku": "81173", "price": "4.49", "pack": "20/1/13.05", "velocity": 1.9, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Penne Arrabbiata", "sku": "87813", "price": "3.49", "pack": "24/1/16 Wgt", "velocity": 7.6, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Ravioli Mushroom with Truffle Sauce", "sku": "95448", "price": "4.49", "pack": "24/1/16 Wgt", "velocity": 1.9, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Ravioli Ricotta & Spinach with Tomato Sauce", "sku": "97956", "price": "4.49", "pack": "18/1/16 Wgt", "velocity": 4.7, "notes": "estimate - edge cropped"}, {"category": "Frozen Entrees - Italian", "name": "Rigatoni alla Contadina", "sku": "74185", "price": "4.49", "pack": "18/1/16 Wgt", "velocity": 4.7, "notes": "estimate - edge cropped"}, {"category": "Frozen Entrees - Italian", "name": "Risotto Asparagus", "sku": "49669", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 3.6, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Risotto Mushroom", "sku": "33700", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 3.5, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Risotto Semplice", "sku": "80602", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 1.9, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Spaghetti Cacio e Pepe", "sku": "67549", "price": "4.99", "pack": "16/1/16 Wgt", "velocity": 4.8, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Spaghetti Carbonara", "sku": "75759", "price": "4.49", "pack": "24/1/16 Wgt", "velocity": 2.4, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Spaghetti with Meat Sauce", "sku": "82148", "price": "4.49", "pack": "24/1/14 Wgt", "velocity": 5.6, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Spicy Alfredo Fusilloni", "sku": "82462", "price": "4.79", "pack": "24/1/16 Wgt", "velocity": 4.7, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Spicy Farfalle with Chicken Sausage", "sku": "78523", "price": "3.49", "pack": "24/1/12 Wgt", "velocity": 2.3, "notes": ""}, {"category": "Frozen Entrees - Italian", "name": "Strozzapreti Primavera", "sku": "84327", "price": "4.49", "pack": "18/1/16 Wgt", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Frozen Entrees - Latin American", "name": "Beef Birria", "sku": "72620", "price": "7.99", "pack": "24/1/16 Wgt", "velocity": 3.1, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Bowl Beef & Queso", "sku": "82551", "price": "4.49", "pack": "24/1/9.5 Wgt", "velocity": 6.0, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Bowl Chicken Burrito", "sku": "57750", "price": "3.49", "pack": "24/1/11.6 Wgt", "velocity": 5.0, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Bowl Chicken Green Chile", "sku": "75378", "price": "4.49", "pack": "24/1/9.5 Wgt", "velocity": 10.6, "notes": "very high mover"}, {"category": "Frozen Entrees - Latin American", "name": "Bowl Cuban Style Citrus Garlic w/ Chicken", "sku": "62823", "price": "3.99", "pack": "24/1/11 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Burritos Bean Rice & Cheese", "sku": "13866", "price": "3.69", "pack": "24/1/12 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Burritos Carne Asada", "sku": "69998", "price": "5.99", "pack": "24/1/14 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Burritos Chicken Chile Verde", "sku": "79689", "price": "3.99", "pack": "24/1/14 Wgt", "velocity": 1.6, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Chicken Mole", "sku": "79863", "price": "6.99", "pack": "24/1/16 Wgt", "velocity": 1.8, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Chiles Rellenos con Queso", "sku": "75234", "price": "5.99", "pack": "24/1/14.4 Wgt", "velocity": 2.0, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Enchiladas Chicken Salsa Verde", "sku": "76678", "price": "4.99", "pack": "24/1/16.5 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Papas Rellenas", "sku": "76125", "price": "4.99", "pack": "24/1/14 Wgt", "velocity": 1.4, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Quesadilla Chicken Southwest", "sku": "70609", "price": "4.49", "pack": "24/1/12 Wgt", "velocity": 2.9, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Tacos Mini Beef", "sku": "82409", "price": "6.49", "pack": "24/1/16 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Tacos Mini Chicken", "sku": "81280", "price": "5.99", "pack": "24/1/16 Wgt", "velocity": 3.5, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Tacos Potato & Poblano", "sku": "75848", "price": "4.99", "pack": "24/1/11.64", "velocity": 1.6, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Tamales Beef", "sku": "01293", "price": "4.49", "pack": "24/1/10 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Tamales Cheese & Green Chile", "sku": "08450", "price": "3.79", "pack": "24/1/10 Wgt", "velocity": 2.7, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Tamales Chicken & Cheese", "sku": "01294", "price": "3.99", "pack": "24/1/10 Wgt", "velocity": 1.9, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Taquitos Black Bean & Cheese", "sku": "65291", "price": "4.49", "pack": "20/1/16 Wgt", "velocity": 2.7, "notes": ""}, {"category": "Frozen Entrees - Latin American", "name": "Taquitos Chicken", "sku": "69882", "price": "5.49", "pack": "20/1/18 Wgt", "velocity": 6.1, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "5 Cheese Greek Spiral", "sku": "54073", "price": "4.99", "pack": "24/1/14 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Beef Shepherd's Pie", "sku": "36260", "price": "5.49", "pack": "24/1/16 Wgt", "velocity": 1.3, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Bowl Chicken Shawarma", "sku": "76705", "price": "3.99", "pack": "24/1/11.3 Wgt", "velocity": 3.3, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Bowl Riced Cauliflower", "sku": "62481", "price": "3.99", "pack": "24/1/10 Wgt", "velocity": 1.3, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Burger Quinoa Cowboy Veggie", "sku": "53276", "price": "3.99", "pack": "26/1/12 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Cheeseburgers Mini", "sku": "75126", "price": "4.49", "pack": "24/1/7.02 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Chicken Pot Hand Pies", "sku": "76360", "price": "4.49", "pack": "12/1/9 Wgt Oz", "velocity": 4.2, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Falafel Fully Cooked", "sku": "65633", "price": "3.99", "pack": "24/1/12 Wgt", "velocity": 3.0, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Falafel Fully Cooked Mini Dill Pickle", "sku": "72024", "price": "4.29", "pack": "24/1/12 Wgt", "velocity": 0.9, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Fish Cod Provencale with Ratatouille", "sku": "96049", "price": "5.49", "pack": "24/1/12.3 Wgt", "velocity": 1.9, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Gozlemes Cheese Stuffed Turkish Flatbread", "sku": "82261", "price": "4.99", "pack": "24/1/12.7 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Ground Beef Kebabs Middle Eastern Style", "sku": "72779", "price": "6.99", "pack": "24/1/12 Wgt", "velocity": 3.8, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Impossible Chicken Nuggets Plant Based", "sku": "73297", "price": "6.99", "pack": "8/1/13.5 Wgt", "velocity": 2.3, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Mac & Cheese Gluten Free", "sku": "61364", "price": "3.99", "pack": "24/1/12 Wgt", "velocity": 6.6, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Mac & Cheese Hatch Chile", "sku": "56018", "price": "3.49", "pack": "24/1/12 Wgt", "velocity": 12.7, "notes": "very high mover"}, {"category": "Frozen Entrees - Other", "name": "Mac & Cheese Joe's Diner", "sku": "03655", "price": "2.99", "pack": "24/1/14 Wgt", "velocity": 22.0, "notes": "TOP MOVER - second highest velocity found so far"}, {"category": "Frozen Entrees - Other", "name": "Mac & Cheese Pepperoni Pizza", "sku": "57021", "price": "3.49", "pack": "24/1/12 Wgt", "velocity": 2.8, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Mac & Cheese Reduced Fat", "sku": "95141", "price": "2.49", "pack": "24/1/7 Wgt Oz", "velocity": 14.0, "notes": "very high mover"}, {"category": "Frozen Entrees - Other", "name": "Seafood Boil", "sku": "76187", "price": "9.99", "pack": "18/1/22 Wgt", "velocity": 2.3, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Shrimp Scampi", "sku": "74951", "price": "8.99", "pack": "24/1/13 Wgt", "velocity": 1.6, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Soup French Onion", "sku": "35010", "price": "5.49", "pack": "24/1/20 Wgt", "velocity": 1.8, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Spanakopita Greek Spinach and Arizona Cheese Pie", "sku": "55248", "price": "4.99", "pack": "24/1/14.1 Wgt", "velocity": 1.6, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Steak & Stout Pies", "sku": "51959", "price": "7.49", "pack": "24/1/20 Wgt", "velocity": 1.3, "notes": ""}, {"category": "Frozen Entrees - Other", "name": "Turkey Corn Dogs", "sku": "97124", "price": "3.79", "pack": "24/1/10 Wgt", "velocity": 3.4, "notes": ""}, {"category": "Frozen Fruit", "name": "Acai Puree Organic", "sku": "56417", "price": "4.99", "pack": "24/1/14 Wgt", "velocity": 1.4, "notes": ""}, {"category": "Frozen Fruit", "name": "Berry Blend Organic Mixed", "sku": "97765", "price": "3.79", "pack": "24/1/12 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Frozen Fruit", "name": "Berry Medley Fancy no Strawberries", "sku": "12373", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 2.8, "notes": ""}, {"category": "Frozen Fruit", "name": "Blueberries", "sku": "12530", "price": "2.49", "pack": "24/1/12 Wgt", "velocity": 2.6, "notes": ""}, {"category": "Frozen Fruit", "name": "Blueberries Organic Wild", "sku": "16141", "price": "3.99", "pack": "24/1/12 Wgt", "velocity": 6.7, "notes": ""}, {"category": "Frozen Fruit", "name": "Blueberries Wild Boreal", "sku": "81780", "price": "4.49", "pack": "24/1/16 Wgt", "velocity": 2.9, "notes": ""}, {"category": "Frozen Fruit", "name": "Cherries Dark Sweet Pitted", "sku": "54044", "price": "3.79", "pack": "24/1/16 Wgt", "velocity": 3.3, "notes": ""}, {"category": "Frozen Fruit", "name": "Cherry Berry Blend", "sku": "59757", "price": "3.79", "pack": "24/1/16 Wgt", "velocity": 2.0, "notes": ""}, {"category": "Frozen Fruit", "name": "Fruits & Greens Smoothie Blend", "sku": "75603", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 2.4, "notes": ""}, {"category": "Frozen Fruit", "name": "Mango Chunks", "sku": "37532", "price": "3.49", "pack": "20/1/24 Wgt", "velocity": 3.1, "notes": ""}, {"category": "Frozen Fruit", "name": "Mango Chunks Organic", "sku": "50473", "price": "2.99", "pack": "24/1/16 Wgt", "velocity": 2.6, "notes": ""}, {"category": "Frozen Fruit", "name": "Passion Fruit Seedless Puree", "sku": "80325", "price": "2.99", "pack": "24/1/12 Wgt", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Frozen Fruit", "name": "Peach Slices", "sku": "55437", "price": "2.99", "pack": "24/1/16 Wgt", "velocity": 3.4, "notes": ""}, {"category": "Frozen Fruit", "name": "Pineapple Tidbits", "sku": "08869", "price": "2.49", "pack": "24/1/16 Wgt", "velocity": 2.5, "notes": ""}, {"category": "Frozen Fruit", "name": "Raspberries", "sku": "30592", "price": "3.79", "pack": "24/1/12 Wgt", "velocity": 1.8, "notes": ""}, {"category": "Frozen Fruit", "name": "Raspberries Organic", "sku": "26368", "price": "4.49", "pack": "24/1/12 Wgt", "velocity": 2.6, "notes": ""}, {"category": "Frozen Fruit", "name": "Smoothie Blend Tropical", "sku": "82433", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 1.8, "notes": ""}, {"category": "Frozen Fruit", "name": "Strawberries", "sku": "10912", "price": "2.79", "pack": "24/1/16 Wgt", "velocity": 2.3, "notes": ""}, {"category": "Frozen Fruit", "name": "Strawberries Organic", "sku": "96008", "price": "2.99", "pack": "24/1/12 Wgt", "velocity": 2.5, "notes": ""}, {"category": "Frozen Meat", "name": "Beef Short Ribs Korean Style", "sku": "90809", "price": "14.99", "pack": "24/1/20 Wgt", "velocity": 1.6, "notes": ""}, {"category": "Frozen Meat", "name": "Breaded Chicken Nuggets Gluten Free", "sku": "52805", "price": "5.99", "pack": "24/1/16 Wgt", "velocity": 1.8, "notes": ""}, {"category": "Frozen Meat", "name": "Breaded Chicken Tenderloin Breasts", "sku": "88109", "price": "8.99", "pack": "14/1/28 Wgt", "velocity": 7.3, "notes": ""}, {"category": "Frozen Meat", "name": "Burger Turkey", "sku": "96937", "price": "3.79", "pack": "24/1/16 Wgt", "velocity": 4.7, "notes": ""}, {"category": "Frozen Meat", "name": "Chicken Breakfast Sausage Patties", "sku": "75420", "price": "2.99", "pack": "24/1/7.8 Wgt", "velocity": 9.2, "notes": ""}, {"category": "Frozen Meat", "name": "Chicken Breast Strips Grilled Frz", "sku": "75767", "price": "8.99", "pack": "24/1/16 Wgt", "velocity": 0.8, "notes": ""}, {"category": "Frozen Meat", "name": "Chicken Breast Tenderloins", "sku": "44313", "price": "9.99", "pack": "16/1/2.5 Lbs", "velocity": 1.8, "notes": ""}, {"category": "Frozen Meat", "name": "Chicken Skewers Chimichurri", "sku": "75758", "price": "7.99", "pack": "24/1/10.5 Wgt", "velocity": 3.8, "notes": ""}, {"category": "Frozen Meat", "name": "Chicken Thighs Bnls/Sknls", "sku": "03348", "price": "9.99", "pack": "16/1/40 Wgt", "velocity": 0.9, "notes": ""}, {"category": "Frozen Meat", "name": "Chicken Wings Hot & Spicy", "sku": "52591", "price": "6.99", "pack": "24/1/16 Wgt", "velocity": 1.6, "notes": ""}, {"category": "Frozen Meat", "name": "Meatballs Beef Italian Style", "sku": "44919", "price": "6.49", "pack": "24/1/16 Wgt", "velocity": 3.0, "notes": ""}, {"category": "Frozen Meat", "name": "Meatballs Beef Party Size Mini", "sku": "77262", "price": "6.49", "pack": "24/1/20 Wgt", "velocity": 2.0, "notes": ""}, {"category": "Frozen Meat", "name": "Meatballs Turkey", "sku": "44920", "price": "6.49", "pack": "24/1/16 Wgt", "velocity": 3.0, "notes": ""}, {"category": "Frozen Pizza", "name": "3 Cheese Pizza Organic", "sku": "38285", "price": "4.99", "pack": "24/1/13.4 Wgt", "velocity": 6.1, "notes": ""}, {"category": "Frozen Pizza", "name": "Bambino Formaggio Pizza", "sku": "15787", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 3.9, "notes": ""}, {"category": "Frozen Pizza", "name": "Bambino Pepperoni Pizza", "sku": "47637", "price": "4.49", "pack": "24/1/17 Wgt", "velocity": 4.0, "notes": ""}, {"category": "Frozen Pizza", "name": "BBQ Chicken Pizza", "sku": "90460", "price": "5.99", "pack": "24/1/13 Wgt", "velocity": 3.8, "notes": ""}, {"category": "Frozen Pizza", "name": "Cheese Tomato Pizza Family Size Organic", "sku": "63121", "price": "6.49", "pack": "18/1/17.8 Wgt", "velocity": 4.9, "notes": ""}, {"category": "Frozen Pizza", "name": "Detroit Pepperoni Pizza", "sku": "83764", "price": "7.99", "pack": "16/1/24 Wgt", "velocity": 12.3, "notes": "very high mover"}, {"category": "Frozen Pizza", "name": "Flatbread Burrata Prosciutto & Arugula", "sku": "54784", "price": "5.49", "pack": "24/1/12 Wgt", "velocity": 3.9, "notes": ""}, {"category": "Frozen Pizza", "name": "Flatbread Mushroom & Black Truffle", "sku": "90538", "price": "5.49", "pack": "24/1/9 Wgt Oz", "velocity": 3.2, "notes": ""}, {"category": "Frozen Pizza", "name": "Gluten Free Cauliflower Cheese Pizza", "sku": "78836", "price": "5.99", "pack": "24/1/11.6 Wgt", "velocity": 7.0, "notes": ""}, {"category": "Frozen Pizza", "name": "Margherita Pizza Wood Fired", "sku": "80530", "price": "4.99", "pack": "20/1/15 Wgt", "velocity": 7.2, "notes": ""}, {"category": "Frozen Pizza", "name": "Pizza Bianca", "sku": "82644", "price": "4.99", "pack": "24/1/12.2 Wgt", "velocity": 4.5, "notes": ""}, {"category": "Frozen Pizza", "name": "Pizza Parlanno with Sausage & Pepperoni", "sku": "02517", "price": "5.49", "pack": "24/1/18.2 Wgt", "velocity": 4.3, "notes": ""}, {"category": "Frozen Pizza", "name": "Roasted Garlic & Pesto Pizza Deep Fried Crust", "sku": "68834", "price": "6.49", "pack": "18/1/14.1 Wgt", "velocity": 3.6, "notes": ""}, {"category": "Frozen Pizza", "name": "Roasted Vegetable Pizza Organic", "sku": "54735", "price": "4.99", "pack": "24/1/16.08", "velocity": 2.6, "notes": ""}, {"category": "Frozen Pizza", "name": "Spicy Meat Pizza", "sku": "75249", "price": "5.99", "pack": "20/1/18.34", "velocity": 1.8, "notes": ""}, {"category": "Frozen Pizza", "name": "Tarte Aux Champignons", "sku": "93281", "price": "4.99", "pack": "24/1/9.52 Wgt", "velocity": 3.3, "notes": ""}, {"category": "Frozen Pizza", "name": "Tarte Brie and Tomatoes", "sku": "53260", "price": "4.99", "pack": "24/1/10 Wgt", "velocity": 3.2, "notes": ""}, {"category": "Frozen Pizza", "name": "Tarte D'Alsace with Ham & Gruyere", "sku": "81279", "price": "5.99", "pack": "24/1/8 Wgt Oz", "velocity": 5.3, "notes": ""}, {"category": "Frozen Pizza", "name": "Uncured Pepperoni Pizza", "sku": "79898", "price": "5.99", "pack": "20/1/17.63", "velocity": 5.5, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Fried Rice BBQ Pork", "sku": "83189", "price": "4.49", "pack": "24/1/16 Wgt", "velocity": 4.3, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Fried Rice Chicken", "sku": "33251", "price": "3.99", "pack": "24/1/20 Wgt", "velocity": 10.7, "notes": "very high mover"}, {"category": "Frozen Rice & Grains", "name": "Fried Rice Japanese Style", "sku": "97908", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 3.5, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Fried Rice Japchae", "sku": "79732", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Fried Rice Korean Inspired Bulgogi Beef w/ Kimchi", "sku": "67480", "price": "5.49", "pack": "24/1/16 Wgt", "velocity": 2.7, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Fried Rice Shrimp Spicy Thai", "sku": "50304", "price": "6.49", "pack": "24/1/16 Wgt", "velocity": 1.4, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Fried Rice Vegetable", "sku": "52148", "price": "2.99", "pack": "24/1/16 Wgt", "velocity": 19.0, "notes": "very high mover"}, {"category": "Frozen Rice & Grains", "name": "Jambalaya", "sku": "83570", "price": "5.49", "pack": "24/1/16 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Multigrain Blend with Vegetables", "sku": "97987", "price": "3.49", "pack": "24/1/16 Wgt", "velocity": 2.0, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Rice Basmati Organic", "sku": "82778", "price": "4.99", "pack": "16/1/30 Wgt", "velocity": 9.4, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Rice Brown", "sku": "93756", "price": "3.99", "pack": "16/1/30 Wgt", "velocity": 5.2, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Rice Brown Organic", "sku": "53036", "price": "4.79", "pack": "16/1/30 Wgt", "velocity": 8.8, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Rice Jasmine Organic", "sku": "63573", "price": "4.99", "pack": "16/1/30 Wgt", "velocity": 44.0, "notes": "TOP MOVER - highest velocity item found across entire section so far - double check in person given how far above the rest this is"}, {"category": "Frozen Rice & Grains", "name": "Rice Medley with Brown & Red Rice", "sku": "96282", "price": "4.79", "pack": "16/1/30 Wgt", "velocity": 3.8, "notes": ""}, {"category": "Frozen Rice & Grains", "name": "Rice Spanish Style", "sku": "73936", "price": "3.99", "pack": "24/1/20 Wgt", "velocity": 6.9, "notes": ""}, {"category": "Frozen Seafood - Breaded", "name": "Calamari Crispy Battered", "sku": "76226", "price": "6.49", "pack": "24/1/16 Wgt", "velocity": 1.5, "notes": "estimate - edge cropped"}, {"category": "Frozen Seafood - Breaded", "name": "Cod Fillets Breaded", "sku": "35881", "price": "10.99", "pack": "24/1/1 Lbs", "velocity": 1.6, "notes": ""}, {"category": "Frozen Seafood - Breaded", "name": "Fish Nuggets Battered", "sku": "93417", "price": "6.49", "pack": "24/1/16 Wgt", "velocity": 1.4, "notes": ""}, {"category": "Frozen Seafood - Breaded", "name": "Fish Sticks Breaded", "sku": "98967", "price": "5.99", "pack": "24/1/16 Wgt", "velocity": 1.6, "notes": ""}, {"category": "Frozen Seafood - Breaded", "name": "Halibut Battered Gluten Free", "sku": "50382", "price": "11.99", "pack": "24/1/10 Wgt", "velocity": 0.9, "notes": ""}, {"category": "Frozen Seafood - Breaded", "name": "Shrimp Boom Bah", "sku": "73707", "price": "8.99", "pack": "24/1/16 Wgt", "velocity": 0.7, "notes": ""}, {"category": "Frozen Seafood - Breaded", "name": "Shrimp Coconut", "sku": "58803", "price": "5.99", "pack": "24/1/12 Wgt", "velocity": 2.0, "notes": ""}, {"category": "Frozen Seafood - Breaded", "name": "Shrimp Gluten Free Breaded", "sku": "71651", "price": "9.99", "pack": "24/1/12 Wgt", "velocity": 1.1, "notes": ""}, {"category": "Frozen Seafood - Breaded", "name": "Shrimp Tempura with Soy Dipping Sauce", "sku": "63404", "price": "7.99", "pack": "24/1/1 Lbs", "velocity": 2.1, "notes": ""}, {"category": "Frozen Seafood - Breaded", "name": "Tilapia Fillets Panko Breaded", "sku": "74969", "price": "7.99", "pack": "24/1/16 Wgt", "velocity": 1.4, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Ahi Tuna", "sku": "01240", "price": "9.99", "pack": "24/1/1 Lbs", "velocity": 0.8, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Branzino European Seabass Fillets", "sku": "69341", "price": "12.99", "pack": "24/1/1 Lbs", "velocity": 2.8, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Burger Mahi Mahi", "sku": "94461", "price": "8.99", "pack": "12/1/12.8 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Burger Salmon", "sku": "96766", "price": "7.99", "pack": "24/1/12.8 Wgt", "velocity": 1.0, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Burger Shrimp", "sku": "57733", "price": "7.99", "pack": "24/1/12.8 Wgt", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Frozen Seafood - Fish", "name": "Miso Marinated Black Cod", "sku": "82054", "price": "9.99", "pack": "24/1/10 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Salmon Atlantic Fillets", "sku": "69340", "price": "9.99", "pack": "24/1/1 Lbs", "velocity": 0.8, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Salmon Atlantic with Lemon Herb Butter", "sku": "70360", "price": "5.99", "pack": "24/1/7 Wgt Oz", "velocity": 2.1, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Salmon Coho Fillets", "sku": "01428", "price": "13.99", "pack": "20/1/1 Lbs", "velocity": 1.6, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Salmon Sockeye Fillets", "sku": "20948", "price": "14.99", "pack": "24/1/1 Lbs", "velocity": 1.5, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Swordfish Steaks", "sku": "01290", "price": "9.99", "pack": "24/1/1 Lbs", "velocity": 1.0, "notes": ""}, {"category": "Frozen Seafood - Fish", "name": "Tilapia Fillets", "sku": "36879", "price": "7.49", "pack": "24/1/1 Lbs", "velocity": 1.7, "notes": ""}, {"category": "Frozen Seafood - Shellfish", "name": "Langostino Tails Double Blue", "sku": "83822", "price": "14.99", "pack": "24/1/12 Wgt", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Frozen Seafood - Shellfish", "name": "Scallops Patagonian", "sku": "81061", "price": "9.99", "pack": "20/1/16 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Seafood - Shellfish", "name": "Seafood Blend with Shrimp Calamari & Scallops", "sku": "09500", "price": "8.99", "pack": "24/1/1 Lbs", "velocity": 1.4, "notes": ""}, {"category": "Frozen Seafood - Shellfish", "name": "Shrimp Cooked Jumbo 31-40 Ct", "sku": "01370", "price": "10.99", "pack": "24/1/1 Lbs", "velocity": 1.1, "notes": ""}, {"category": "Frozen Seafood - Shellfish", "name": "Shrimp Cooked Large 50-70 Ct", "sku": "01327", "price": "9.99", "pack": "24/1/1 Lbs", "velocity": 1.0, "notes": ""}, {"category": "Frozen Seafood - Shellfish", "name": "Shrimp Cooked Medium 70-110 Ct", "sku": "01206", "price": "8.99", "pack": "24/1/1 Lbs", "velocity": 0.8, "notes": ""}, {"category": "Frozen Seafood - Shellfish", "name": "Shrimp Raw 21-30 Ct", "sku": "50162", "price": "9.99", "pack": "24/1/1 Lbs", "velocity": 1.9, "notes": ""}, {"category": "Frozen Seafood - Shellfish", "name": "Shrimp Raw Argentinian Red 20-25 Ct", "sku": "71696", "price": "11.99", "pack": "24/1/1 Lbs", "velocity": 6.8, "notes": ""}, {"category": "Frozen Seafood - Shellfish", "name": "Shrimp Raw Argentinian Red w Ginger Garlic Butter", "sku": "70359", "price": "8.99", "pack": "24/1/9 Wgt Oz", "velocity": 1.0, "notes": ""}, {"category": "Frozen Seafood - Shellfish", "name": "Shrimp Raw Black Tiger 8/12 Ct", "sku": "79472", "price": "13.99", "pack": "24/1/1 Lbs", "velocity": 0.6, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Artichoke Bottoms", "sku": "77333", "price": "2.99", "pack": "24/1/14 Wgt", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Asparagus Spears", "sku": "05027", "price": "4.29", "pack": "24/1/12 Wgt", "velocity": 1.4, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Bell Peppers & Onions Fire Roasted", "sku": "99437", "price": "2.49", "pack": "24/1/14 Wgt", "velocity": 4.4, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Bell Peppers Melange a Trois", "sku": "07756", "price": "1.99", "pack": "24/1/16 Wgt", "velocity": 1.7, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Broccoli Florets", "sku": "08084", "price": "1.99", "pack": "24/1/16 Wgt", "velocity": 5.7, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Broccoli Florets Organic", "sku": "54278", "price": "2.79", "pack": "24/1/16 Wgt", "velocity": 6.4, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Brussels Sprouts", "sku": "93945", "price": "1.69", "pack": "24/1/16 Wgt", "velocity": 3.6, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Cauliflower Riced Organic", "sku": "54241", "price": "2.49", "pack": "24/1/12 Wgt", "velocity": 4.1, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Corn Roasted", "sku": "53155", "price": "2.99", "pack": "24/1/16 Wgt", "velocity": 7.4, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Corn Super Sweet Cut Organic", "sku": "29963", "price": "2.29", "pack": "24/1/16 Wgt", "velocity": 4.0, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Corn Super Sweet Cut White", "sku": "08990", "price": "1.49", "pack": "24/1/16 Wgt", "velocity": 3.8, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Edamame Salted", "sku": "51063", "price": "2.29", "pack": "24/1/16 Wgt", "velocity": 6.8, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Edamame Shelled", "sku": "93346", "price": "2.29", "pack": "24/1/12 Wgt", "velocity": 7.3, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Foursome Organic Vegetable Medley", "sku": "90867", "price": "1.99", "pack": "24/1/16 Wgt", "velocity": 4.2, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Green Beans French", "sku": "39509", "price": "2.49", "pack": "20/1/24 Wgt", "velocity": 7.9, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Herbs Garlic", "sku": "38411", "price": "2.99", "pack": "24/1/2.8 Wgt", "velocity": 6.3, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Herbs Ginger Dorot", "sku": "63160", "price": "2.99", "pack": "24/1/2.5 Wgt", "velocity": 3.1, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Mushrooms Shiitake Sliced", "sku": "79900", "price": "3.49", "pack": "22/1/10 Wgt", "velocity": 2.6, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Peas Organic", "sku": "49663", "price": "2.49", "pack": "24/1/16 Wgt", "velocity": 5.9, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Peas Petite", "sku": "12268", "price": "1.99", "pack": "24/1/16 Wgt", "velocity": 10.1, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Spinach Chopped", "sku": "09748", "price": "1.99", "pack": "24/1/16 Wgt", "velocity": 2.0, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Spinach Chopped Organic", "sku": "55879", "price": "2.49", "pack": "24/1/16 Wgt", "velocity": 2.1, "notes": ""}, {"category": "Frozen Vegetables - Just Vegetables", "name": "Verdant Veggie Variety", "sku": "81772", "price": "1.99", "pack": "24/1/16 Wgt", "velocity": 1.7, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Asian Style Vegetables with Stir Fry Sauce", "sku": "44180", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 5.2, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Cauliflower Riced Mexican Style", "sku": "69856", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 2.3, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Cauliflower Riced Stir Fry", "sku": "60024", "price": "3.99", "pack": "24/1/16 Wgt", "velocity": 3.5, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Corn Ribs Seasoned Vegan & Gluten Free", "sku": "73466", "price": "4.49", "pack": "26/1/15 Wgt", "velocity": 1.5, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Fries Handsome Cut Potato", "sku": "96143", "price": "2.99", "pack": "21/1/24 Wgt", "velocity": 5.9, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Fries Seasoned Waffle Cut Potato", "sku": "73594", "price": "3.99", "pack": "24/1/20 Wgt", "velocity": 4.3, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Fries Sweet Potato", "sku": "92157", "price": "2.79", "pack": "24/1/15 Wgt", "velocity": 8.2, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Green Beans Garlic Shiitake", "sku": "76298", "price": "2.99", "pack": "24/1/10.58", "velocity": 3.7, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Mushroom Medley", "sku": "51759", "price": "4.49", "pack": "24/1/12 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Potato Tots", "sku": "94904", "price": "3.49", "pack": "18/1/32 Wgt", "velocity": 4.7, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Potato Wedges Herbs de Provence", "sku": "75003", "price": "4.49", "pack": "20/1/16 Wgt", "velocity": 2.9, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Potatoes Mashed", "sku": "74158", "price": "4.49", "pack": "24/1/28 Wgt", "velocity": 3.1, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Potatoes with Peppers & Onions Roasted", "sku": "55969", "price": "3.99", "pack": "24/1/24 Wgt", "velocity": 3.8, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Scallopini Potatoes", "sku": "68963", "price": "4.99", "pack": "20/1/18 Wgt", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Frozen Vegetables - Prepared", "name": "Spicy Spuds", "sku": "82237", "price": "4.49", "pack": "20/1/20 Wgt", "velocity": 3.0, "notes": ""}, {"category": "Frozen Vegetables - Prepared", "name": "Sweet Plantains", "sku": "76827", "price": "2.49", "pack": "20/1/16 Wgt", "velocity": 2.5, "notes": ""}, {"category": "Ice Cream", "name": "Bar Passion Fruit Ice Cream Minis 6/Box", "sku": "84994", "price": "3.99", "pack": "24/1/9 Wgt Oz", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Ice Cream Novelties", "name": "Affogato Vanilla Non-Dairy", "sku": "81171", "price": "1.99", "pack": "24/1/6.42 Fluid", "velocity": 0.5, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Bar Fruit Frenzy Raspberry Lemon Strawberry", "sku": "93871", "price": "2.99", "pack": "24/1/16 Fluid", "velocity": 3.4, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Bar Guava Passionfruit", "sku": "85086", "price": "2.99", "pack": "24/1/16 Fluid", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Ice Cream Novelties", "name": "Bar Mango Cream", "sku": "74869", "price": "3.79", "pack": "24/1/15 Fluid", "velocity": 3.9, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Bar Out of This World", "sku": "74215", "price": "3.49", "pack": "24/1/11.16", "velocity": 2.8, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Bar Pineapple Coconut", "sku": "84921", "price": "3.79", "pack": "24/1/15 Fluid", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Ice Cream Novelties", "name": "Bar Root Beer Float", "sku": "75231", "price": "3.79", "pack": "24/1/15 Fluid", "velocity": 4.5, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Bar Strawberry Lemonade", "sku": "75983", "price": "3.49", "pack": "24/1/11.56", "velocity": 2.4, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Bar Tangerine Cream", "sku": "69861", "price": "3.79", "pack": "24/1/15 Fluid", "velocity": 2.7, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Bon Bons Vanilla Ice Cream", "sku": "86986", "price": "4.99", "pack": "24/1/7.6 Wgt", "velocity": 3.6, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Hold the Cone! Choc Chip", "sku": "62834", "price": "3.99", "pack": "24/1/7.9 Wgt", "velocity": 11.7, "notes": "very high mover"}, {"category": "Ice Cream Novelties", "name": "Hold the Cone! Chocolate", "sku": "57186", "price": "3.99", "pack": "24/1/7.9 Wgt", "velocity": 7.9, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Hold the Cone! Coffee Bean", "sku": "70297", "price": "3.99", "pack": "24/1/7.9 Wgt", "velocity": 6.4, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Hold the Cone! Strawberry", "sku": "79744", "price": "3.99", "pack": "24/1/7.9 Wgt", "velocity": 7.0, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Hold the Cone! Vanilla", "sku": "57185", "price": "3.99", "pack": "24/1/7.9 Wgt", "velocity": 12.4, "notes": "very high mover"}, {"category": "Ice Cream Novelties", "name": "Hold the Dairy! Vegan Choc Mini Cones", "sku": "71119", "price": "4.49", "pack": "24/1/8.04 Wgt", "velocity": 2.5, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Mochi Black Sesame", "sku": "81384", "price": "4.99", "pack": "32/1/7.61 Wgt", "velocity": 1.3, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Mochi Blood Orange", "sku": "81057", "price": "4.99", "pack": "32/1/6.8 Wgt", "velocity": 2.8, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Mochi Green Tea", "sku": "64669", "price": "4.99", "pack": "32/1/6.8 Wgt", "velocity": 2.7, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Mochi Mango", "sku": "78548", "price": "4.99", "pack": "24/1/6.8 Wgt", "velocity": 3.8, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Mochi Salted Caramel", "sku": "83237", "price": "4.99", "pack": "24/1/6.8 Wgt", "velocity": 2.3, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Mochi Strawberry", "sku": "64499", "price": "4.99", "pack": "32/1/6.8 Wgt", "velocity": 3.9, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Mochi Ube", "sku": "70805", "price": "4.99", "pack": "32/1/6.8 Wgt", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Ice Cream Novelties", "name": "Mochi Vanilla", "sku": "64500", "price": "4.99", "pack": "32/1/6.8 Wgt", "velocity": 2.2, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Sandwiches Brownie Crisp Coffee Ice Cream", "sku": "58761", "price": "4.79", "pack": "24/1/10 Fluid", "velocity": 3.2, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Sandwiches Cookies and Cream", "sku": "81727", "price": "4.99", "pack": "24/1/17 Fluid", "velocity": 6.4, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Sandwiches Macaron Chocolate Ice Cream", "sku": "77977", "price": "4.99", "pack": "24/1/9.47 Fluid", "velocity": 0.9, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Sandwiches Mini Mint Mouthfuls", "sku": "92493", "price": "4.49", "pack": "24/1/15 Fluid", "velocity": 2.8, "notes": ""}, {"category": "Ice Cream Novelties", "name": "Sandwiches Sublime", "sku": "90987", "price": "4.99", "pack": "24/1/20 Fluid", "velocity": 14.4, "notes": "very high mover"}, {"category": "Ice Cream Novelties", "name": "Sandwiches Vanilla Oat", "sku": "71519", "price": "3.99", "pack": "24/1/14.8 Fluid", "velocity": 1.8, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Coconut Chocolate Ice Cream", "sku": "94996", "price": "4.29", "pack": "24/1/16 Fluid", "velocity": 1.5, "notes": "estimate - edge cropped"}, {"category": "Ice Cream - Quarts/Pints", "name": "Coconut Vanilla Ice Cream", "sku": "81238", "price": "4.29", "pack": "24/1/16 Fluid", "velocity": 1.1, "notes": "estimate - edge cropped"}, {"category": "Ice Cream - Quarts/Pints", "name": "Gelato Style Mascarpone & Mixed Berries", "sku": "84336", "price": "4.99", "pack": "24/1/28.74", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Ice Cream - Quarts/Pints", "name": "Gelato Style Pistachio", "sku": "83911", "price": "3.99", "pack": "24/1/16 Fluid", "velocity": 3.8, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream All Mixed Up", "sku": "83160", "price": "3.79", "pack": "24/1/1 Pint", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Banana Pudding", "sku": "74560", "price": "3.79", "pack": "24/1/1 Pint", "velocity": 2.9, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Chocolate", "sku": "78572", "price": "4.99", "pack": "18/1/1 Quart", "velocity": 3.4, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Chocolate Brownie", "sku": "84326", "price": "3.99", "pack": "24/1/1 Pint", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Coffee Blast", "sku": "78580", "price": "4.99", "pack": "18/1/1 Quart", "velocity": 4.0, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Fudgy Cookie Dough", "sku": "75760", "price": "3.79", "pack": "24/1/1 Pint", "velocity": 3.2, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Horchata", "sku": "74184", "price": "3.79", "pack": "24/1/1 Pint", "velocity": 1.9, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Mint Chip", "sku": "92805", "price": "4.99", "pack": "18/1/1 Quart", "velocity": 4.3, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Speculoos Cookie Butter", "sku": "53340", "price": "4.99", "pack": "12/1/1 Quart", "velocity": 4.2, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Strawberry", "sku": "81732", "price": "3.79", "pack": "24/1/1 Pint", "velocity": 1.9, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Ube Pint", "sku": "61854", "price": "3.79", "pack": "24/1/1 Pint", "velocity": 1.8, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Vanilla 1/2 Gallon", "sku": "45883", "price": "7.99", "pack": "8/1/1 Half Gal", "velocity": 6.2, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Vanilla Quart", "sku": "78576", "price": "4.99", "pack": "18/1/1 Quart", "velocity": 5.8, "notes": ""}, {"category": "Ice Cream - Quarts/Pints", "name": "Ice Cream Wildberry Cheesecake", "sku": "71061", "price": "3.79", "pack": "24/1/1 Pint", "velocity": null, "notes": "NEW ITEM - no sales history yet"}, {"category": "Ice Cream - Quarts/Pints", "name": "Sorbet Passion Fruit", "sku": "80324", "price": "4.99", "pack": "24/1/16 Fluid", "velocity": 2.2, "notes": "estimate - edge cropped"}];
+ITEMS.forEach((it, i) => it.id = i);
+
+let RUNS = {
+  runA: { name: 'Run A',  widths: [4,4,4],                     shelves: 5 },
+  runB: { name: 'Run B',  widths: [6,6,6,6,6,6,6,6,6],         shelves: 5 },
+  runC: { name: 'Run C',  widths: [4,4,6,6,6,6,6,6,6],         shelves: 5 },
+};
+const RUN_ORDER = ['runA', 'runB', 'runC'];
+const DEFAULT_RUNS = JSON.parse(JSON.stringify(RUNS)); // safe fallback if a loaded file is malformed/outdated
+
+// placements[shelfKey] = [itemId, itemId, ...]   shelfKey = "run:caseIdx:shelfIdx"
+let placements = {};
+let eyeLevel = { runA: new Set(), runB: new Set(), runC: new Set() };
+
+function caseCount(run) { return (RUNS[run] && RUNS[run].widths) ? RUNS[run].widths.length : 0; }
+function totalLength(run) { return (RUNS[run] && RUNS[run].widths) ? RUNS[run].widths.reduce((a,b) => a+b, 0) : 0; }
+
+// Validates/repairs a loaded runs object. Any run missing a proper widths array
+// (e.g. a save file from before the Run A/B/C rename) falls back to that run's
+// current default instead of crashing the page.
+function sanitizeRuns(loadedRuns, fallback) {
+  const result = {};
+  let hadIssue = false;
+  RUN_ORDER.forEach(key => {
+    const candidate = loadedRuns && loadedRuns[key];
+    const widthsOk = candidate && Array.isArray(candidate.widths) && candidate.widths.length > 0 &&
+      candidate.widths.every(w => typeof w === 'number' && w > 0);
+    if (widthsOk) {
+      result[key] = { name: candidate.name || fallback[key].name, widths: candidate.widths.slice(), shelves: (candidate.shelves > 0 ? candidate.shelves : fallback[key].shelves) };
+    } else {
+      result[key] = { name: fallback[key].name, widths: fallback[key].widths.slice(), shelves: fallback[key].shelves };
+      hadIssue = true;
+    }
+  });
+  return { runs: result, hadIssue };
+}
+
+function velocityTier(v) {
+  if (v === null || v === undefined) return 'new';
+  if (v >= 10) return 'hot';
+  if (v >= 5) return 'warm';
+  if (v >= 2) return 'steady';
+  return 'slow';
+}
+
+function findPlacement(itemId) {
+  for (const key in placements) {
+    if (placements[key].includes(itemId)) return key;
+  }
+  return null;
+}
+
+function removeFromPlacement(itemId) {
+  const key = findPlacement(itemId);
+  if (key) {
+    placements[key] = placements[key].filter(id => id !== itemId);
+    if (placements[key].length === 0) delete placements[key];
+  }
+}
+
+function placeItem(itemId, shelfKey, beforeItemId) {
+  removeFromPlacement(itemId);
+  if (!placements[shelfKey]) placements[shelfKey] = [];
+  if (beforeItemId != null) {
+    const idx = placements[shelfKey].indexOf(beforeItemId);
+    if (idx >= 0) { placements[shelfKey].splice(idx, 0, itemId); return; }
+  }
+  placements[shelfKey].push(itemId);
+}
+
+function flash(msg) {
+  const el = document.getElementById('flash');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(flash._t);
+  flash._t = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+// ---------- Rendering ----------
+
+function renderAll() {
+  renderMain();
+  renderSidebar();
+  renderStats();
+}
+
+function renderMain() {
+  const main = document.getElementById('mainArea');
+  main.innerHTML = '';
+  for (const runKey of RUN_ORDER) {
+    const run = RUNS[runKey];
+    const widths = run.widths;
+    const section = document.createElement('div');
+    section.className = 'run-section';
+    section.innerHTML = `<div class="run-header"><h2>${run.name}</h2><span class="meta">${totalLength(runKey)} ft &middot; ${widths.length} cases &middot; ${run.shelves} shelves &middot; 32" deep</span></div>`;
+    const casesWrap = document.createElement('div');
+    casesWrap.className = 'cases';
+    widths.forEach((widthFt, c) => {
+      const caseEl = document.createElement('div');
+      caseEl.className = 'case';
+      caseEl.style.minWidth = Math.max(140, widthFt * 34) + 'px';
+      caseEl.innerHTML = `<div class="case-label">CASE ${c + 1} &middot; ${widthFt}ft</div>`;
+      for (let s = 0; s < run.shelves; s++) {
+        const shelfKey = `${runKey}:${c}:${s}`;
+        const shelfEl = document.createElement('div');
+        shelfEl.className = 'shelf' + (eyeLevel[runKey].has(s) ? ' eye-level' : '');
+        shelfEl.dataset.shelfKey = shelfKey;
+
+        const idxLabel = document.createElement('span');
+        idxLabel.className = 'shelf-index' + (eyeLevel[runKey].has(s) ? ' active' : '');
+        idxLabel.textContent = s === 0 ? 'TOP' : (s === run.shelves - 1 ? 'BTM' : 'S' + (s + 1));
+        idxLabel.title = 'Click to mark/unmark this shelf row as eye-level across the whole run';
+        idxLabel.addEventListener('click', () => {
+          if (eyeLevel[runKey].has(s)) eyeLevel[runKey].delete(s);
+          else eyeLevel[runKey].add(s);
+          renderMain();
+        });
+        shelfEl.appendChild(idxLabel);
+
+        (placements[shelfKey] || []).forEach(itemId => {
+          shelfEl.appendChild(makeChip(itemId));
+        });
+
+        shelfEl.addEventListener('dragover', e => {
+          e.preventDefault();
+          shelfEl.classList.add('drag-over');
+        });
+        shelfEl.addEventListener('dragleave', () => shelfEl.classList.remove('drag-over'));
+        shelfEl.addEventListener('drop', e => {
+          e.preventDefault();
+          shelfEl.classList.remove('drag-over');
+          const itemId = parseInt(e.dataTransfer.getData('text/plain'));
+          let beforeId = null;
+          const overChip = e.target.closest('.chip');
+          if (overChip) {
+            const rect = overChip.getBoundingClientRect();
+            const before = (e.clientX - rect.left) < rect.width / 2;
+            beforeId = before ? parseInt(overChip.dataset.itemId) : null;
+            if (!before) {
+              const chips = [...shelfEl.querySelectorAll('.chip')];
+              const nextChip = chips[chips.indexOf(overChip) + 1];
+              beforeId = nextChip ? parseInt(nextChip.dataset.itemId) : null;
+            }
+          }
+          placeItem(itemId, shelfKey, beforeId);
+          renderAll();
+        });
+
+        caseEl.appendChild(shelfEl);
+      }
+      casesWrap.appendChild(caseEl);
+    });
+    section.appendChild(casesWrap);
+    main.appendChild(section);
+  }
+}
+
+function makeChip(itemId) {
+  const item = ITEMS[itemId];
+  const tier = velocityTier(item.velocity);
+  const chip = document.createElement('div');
+  chip.className = `chip tier-${tier}`;
+  chip.draggable = true;
+  chip.dataset.itemId = itemId;
+  const velLabel = item.velocity == null ? 'new' : item.velocity + '/wk';
+  chip.innerHTML = `<span class="chip-name">${item.name}</span><span class="chip-tag">${velLabel} &middot; $${item.price}</span><span class="chip-x" title="Remove">×</span>`;
+  chip.addEventListener('dragstart', e => {
+    e.dataTransfer.setData('text/plain', String(itemId));
+    setTimeout(() => chip.classList.add('dragging'), 0);
+  });
+  chip.addEventListener('dragend', () => chip.classList.remove('dragging'));
+  chip.querySelector('.chip-x').addEventListener('click', (e) => {
+    e.stopPropagation();
+    removeFromPlacement(itemId);
+    renderAll();
+  });
+  return chip;
+}
+
+function renderSidebar() {
+  const list = document.getElementById('sidebarList');
+  const query = document.getElementById('searchBox').value.trim().toLowerCase();
+  list.innerHTML = '';
+
+  const byCategory = {};
+  ITEMS.forEach(item => {
+    if (query && !item.name.toLowerCase().includes(query) && !item.sku.includes(query)) return;
+    (byCategory[item.category] = byCategory[item.category] || []).push(item);
+  });
+
+  const categories = Object.keys(byCategory).sort();
+  if (categories.length === 0) {
+    list.innerHTML = '<div class="empty-hint">No items match your search.</div>';
+    return;
+  }
+
+  categories.forEach(cat => {
+    const catItems = byCategory[cat].sort((a, b) => (b.velocity || 0) - (a.velocity || 0));
+    const details = document.createElement('details');
+    details.className = 'cat-group';
+    details.open = !!query;
+    const placedCount = catItems.filter(i => findPlacement(i.id)).length;
+    details.innerHTML = `<summary>${cat} <span class="count">${placedCount}/${catItems.length} placed</span></summary>`;
+    catItems.forEach(item => {
+      const tier = velocityTier(item.velocity);
+      const isPlaced = !!findPlacement(item.id);
+      const row = document.createElement('div');
+      row.className = 'sidebar-item' + (isPlaced ? ' placed' : '');
+      row.draggable = true;
+      row.dataset.itemId = item.id;
+      const velLabel = item.velocity == null ? 'new' : item.velocity + '/wk';
+      row.innerHTML = `<span class="dot tier-${tier}" style="background:var(--${tier === 'hot' ? 'hot' : tier === 'warm' ? 'warm' : tier === 'steady' ? 'steady' : tier === 'slow' ? 'slow' : 'new'})"></span>
+        <span class="info"><span class="name">${item.name}</span><span class="sub">#${item.sku} &middot; ${velLabel} &middot; $${item.price}</span></span>`;
+      if (isPlaced) {
+        const btn = document.createElement('button');
+        btn.className = 'loc-btn';
+        btn.textContent = '✕ unplace';
+        btn.addEventListener('click', (e) => { e.stopPropagation(); removeFromPlacement(item.id); renderAll(); });
+        row.appendChild(btn);
+      }
+      row.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('text/plain', String(item.id));
+      });
+      details.appendChild(row);
+    });
+    list.appendChild(details);
+  });
+}
+
+function renderStats() {
+  const placedIds = new Set();
+  Object.values(placements).forEach(arr => arr.forEach(id => placedIds.add(id)));
+  document.getElementById('statPlaced').textContent = placedIds.size;
+  const hotIds = ITEMS.filter(i => i.velocity != null && i.velocity >= 10).map(i => i.id);
+  const hotPlaced = hotIds.filter(id => placedIds.has(id)).length;
+  document.getElementById('statHot').textContent = hotPlaced;
+}
+
+// ---------- Settings panel ----------
+
+document.getElementById('toggleSettings').addEventListener('click', () => {
+  document.getElementById('settingsPanel').classList.toggle('open');
+});
+
+function parseWidths(str) {
+  return str.split(',').map(s => parseFloat(s.trim())).filter(n => !isNaN(n) && n > 0);
+}
+
+document.querySelectorAll('.run-config').forEach(panel => {
+  const runKey = panel.dataset.run;
+  const widthsInput = panel.querySelector('.cfg-widths');
+  const shelfInput = panel.querySelector('.cfg-shelves');
+  const countEl = panel.querySelector('.case-count');
+  const lenEl = panel.querySelector('.total-len');
+  function sync() {
+    const widths = parseWidths(widthsInput.value);
+    RUNS[runKey].widths = widths.length ? widths : [4];
+    RUNS[runKey].shelves = parseInt(shelfInput.value) || 1;
+    countEl.textContent = caseCount(runKey);
+    lenEl.textContent = totalLength(runKey);
+    renderMain();
+    renderStats();
+  }
+  [widthsInput, shelfInput].forEach(inp => inp.addEventListener('input', sync));
+});
+
+document.getElementById('toggleEye').addEventListener('click', () => {
+  flash('Click a shelf-row label (TOP / S2 / S3 ... / BTM) on any case to mark that row as eye-level for the whole run.');
+});
+
+document.getElementById('searchBox').addEventListener('input', renderSidebar);
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (confirm('Clear every item placement? This cannot be undone (unless you saved a layout file).')) {
+    placements = {};
+    renderAll();
+    flash('All placements cleared.');
+  }
+});
+
+document.getElementById('saveBtn').addEventListener('click', () => {
+  const data = {
+    runs: RUNS,
+    placements: placements,
+    eyeLevel: { runA: [...eyeLevel.runA], runB: [...eyeLevel.runB], runC: [...eyeLevel.runC] },
+    savedAt: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'freezer-layout-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  flash('Layout saved to your downloads.');
+});
+
+document.getElementById('loadBtn').addEventListener('click', () => document.getElementById('loadInput').click());
+document.getElementById('loadInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      const { runs: sanitized, hadIssue } = sanitizeRuns(data.runs, DEFAULT_RUNS);
+      RUNS = sanitized;
+      placements = data.placements || {};
+      if (data.eyeLevel) {
+        eyeLevel = {
+          runA: new Set(data.eyeLevel.runA || []),
+          runB: new Set(data.eyeLevel.runB || []),
+          runC: new Set(data.eyeLevel.runC || []),
+        };
+      }
+      document.querySelectorAll('.run-config').forEach(panel => {
+        const runKey = panel.dataset.run;
+        panel.querySelector('.cfg-widths').value = RUNS[runKey].widths.join(',');
+        panel.querySelector('.cfg-shelves').value = RUNS[runKey].shelves;
+        panel.querySelector('.case-count').textContent = caseCount(runKey);
+        panel.querySelector('.total-len').textContent = totalLength(runKey);
+      });
+      renderAll();
+      flash(hadIssue
+        ? 'Loaded ' + file.name + ' — some run settings did not match the current format, so those runs kept their current case widths.'
+        : 'Layout loaded from ' + file.name);
+    } catch (err) {
+      alert('Could not read that file — is it a layout JSON saved from this tool?');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+// Try to restore last session automatically (best-effort, local only — no data leaves this device)
+try {
+  const auto = localStorage.getItem('freezerPlannerAutosave');
+  if (auto) {
+    const data = JSON.parse(auto);
+    const { runs: sanitized, hadIssue } = sanitizeRuns(data.runs, DEFAULT_RUNS);
+    RUNS = sanitized;
+    placements = (data.placements && typeof data.placements === 'object') ? data.placements : {};
+    if (data.eyeLevel) {
+      eyeLevel = {
+        runA: new Set(data.eyeLevel.runA || []),
+        runB: new Set(data.eyeLevel.runB || []),
+        runC: new Set(data.eyeLevel.runC || []),
+      };
+    }
+    document.querySelectorAll('.run-config').forEach(panel => {
+      const runKey = panel.dataset.run;
+      panel.querySelector('.cfg-widths').value = RUNS[runKey].widths.join(',');
+      panel.querySelector('.cfg-shelves').value = RUNS[runKey].shelves;
+      panel.querySelector('.case-count').textContent = caseCount(runKey);
+      panel.querySelector('.total-len').textContent = totalLength(runKey);
+    });
+    if (hadIssue) {
+      // Old-format autosave from before the Run A/B/C rename — clear it so it doesn't keep resurfacing.
+      try { localStorage.removeItem('freezerPlannerAutosave'); } catch (e2) {}
+    }
+  }
+} catch (e) {
+  // Corrupt autosave data — wipe it and continue with clean defaults rather than blocking the page.
+  try { localStorage.removeItem('freezerPlannerAutosave'); } catch (e2) {}
+}
+
+function autosave() {
+  try {
+    localStorage.setItem('freezerPlannerAutosave', JSON.stringify({
+      runs: RUNS, placements: placements,
+      eyeLevel: { runA: [...eyeLevel.runA], runB: [...eyeLevel.runB], runC: [...eyeLevel.runC] }
+    }));
+  } catch (e) { /* ignore */ }
+}
+const _origRenderAll = renderAll;
+renderAll = function() { _origRenderAll(); autosave(); };
+
+try {
+  renderAll();
+} catch (e) {
+  console.error('Render failed, resetting to defaults:', e);
+  RUNS = JSON.parse(JSON.stringify(DEFAULT_RUNS));
+  placements = {};
+  eyeLevel = { runA: new Set(), runB: new Set(), runC: new Set() };
+  try { localStorage.removeItem('freezerPlannerAutosave'); } catch (e2) {}
+  document.querySelectorAll('.run-config').forEach(panel => {
+    const runKey = panel.dataset.run;
+    panel.querySelector('.cfg-widths').value = RUNS[runKey].widths.join(',');
+    panel.querySelector('.cfg-shelves').value = RUNS[runKey].shelves;
+    panel.querySelector('.case-count').textContent = caseCount(runKey);
+    panel.querySelector('.total-len').textContent = totalLength(runKey);
+  });
+  renderAll();
+  flash('Something in the saved data did not match — reset to default case settings so the page could load.');
+}
+</script>
+</body>
+</html>
